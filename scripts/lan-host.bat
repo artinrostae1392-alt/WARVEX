@@ -27,5 +27,5 @@ if not exist node_modules (
 echo Starting WARVEX LAN development host...
 echo Clients on the same Wi-Fi can open http://HOST-LAN-IP:9000
 echo Keep this window open. Do not expose this development server to the public internet.
-call npm run dev:host
+call npm run lan:host
 pause
