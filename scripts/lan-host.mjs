@@ -26,8 +26,12 @@ if (process.env.LAN_HOST) {
 console.log("\nStarting the game server and web client. Keep this terminal open.");
 console.log("Do not expose this development server to the public internet.\n");
 
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const child = spawn(npm, ["run", "dev:host"], {
+const npmCli = process.env.npm_execpath;
+if (!npmCli) {
+  console.error("Run this launcher through npm: npm run lan:host");
+  process.exit(1);
+}
+const child = spawn(process.execPath, [npmCli, "run", "dev:host"], {
   stdio: "inherit",
   env: { ...process.env, SKIP_BROWSER_OPEN: "true" },
 });
