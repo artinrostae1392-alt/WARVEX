@@ -26,3 +26,7 @@ The same Node server architecture could run on Android only if a compatible Node
 - It does not yet provide a QR invite, room code, or automatic host discovery.
 - A successful web-client build alone does not prove that LAN multiplayer works; test two devices on the same Wi-Fi and verify that both can join the same lobby.
 - This setup is for development/testing. It is not a hardened public production server.
+
+## Android APK host roadmap
+
+The standalone Android host requirements and release gates are tracked in [Android-LAN-Host.md](./Android-LAN-Host.md). The APK and Android hosting implementation are not included in this development entry point yet.
