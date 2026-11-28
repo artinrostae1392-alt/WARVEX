@@ -24,4 +24,4 @@ fi
 echo "Starting WARVEX LAN development host..."
 echo "After startup, clients on the same Wi-Fi can open http://HOST-LAN-IP:9000"
 echo "Keep this terminal open. Do not expose this development server to the public internet."
-exec npm run dev:host
+exec npm run lan:host
