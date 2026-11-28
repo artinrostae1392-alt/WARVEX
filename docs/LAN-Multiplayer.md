@@ -10,7 +10,7 @@ It starts the Vite client with `VITE_HOST=lan` (Vite binds to the LAN interfaces
 
 1. Install the repository's required toolchain: Node.js 24.15+ (but below 25) and npm 12.1+ (but below 13).
 2. Clone the repository and install dependencies with `npm ci --ignore-scripts`.
-3. Run `npm run dev:host`.
+3. Run `npm run lan:host`. It prints detected LAN IPv4 addresses, then starts the existing development client/server stack.
 4. Find the host computer's private IPv4 address on the Wi-Fi/hotspot network.
 5. On each client device connected to that same network, open `http://HOST-LAN-IP:9000`.
 
