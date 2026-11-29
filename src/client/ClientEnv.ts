@@ -701,7 +701,7 @@ function lanShareOrigin(): string {
   ).WarvexAndroid;
   const hostOrigin = bridge?.getLanBaseUrl?.();
   if (hostOrigin?.startsWith("http://") && !hostOrigin.includes("127.0.0.1")) {
-    return hostOrigin.replace(/\\/$/, "");
+    return hostOrigin.replace(/\/$/, "");
   }
   return window.location.origin;
 }
