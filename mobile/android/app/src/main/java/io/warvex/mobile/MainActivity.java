@@ -38,6 +38,15 @@ public final class MainActivity extends Activity {
         status.setText("Starting WARVEX local host…\n\nKeep this app open while hosting.");
         setContentView(status);
 
+        if (Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                new String[] { android.Manifest.permission.POST_NOTIFICATIONS },
+                42
+            );
+        }
+
         Intent service = new Intent(this, HostService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
         else startService(service);
