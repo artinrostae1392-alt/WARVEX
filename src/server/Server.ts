@@ -1,4 +1,3 @@
-import cluster from "cluster";
 import * as dotenv from "dotenv";
 
 // Load environment variables before importing modules that snapshot ServerEnv.
@@ -43,7 +42,8 @@ async function main() {
 
   const { startMaster } = await import("./Master");
   const { startWorker } = await import("./Worker");
-  if (cluster.isPrimary) {
+  const cluster = await import("cluster");
+  if (cluster.default.isPrimary) {
     console.log("Starting master process...");
     await startMaster();
   } else {
