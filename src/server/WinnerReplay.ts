@@ -1,6 +1,5 @@
 import { GameStartInfo, Turn } from "@openfront/engine-api/Schemas";
 import type { ReplayedWinner } from "@openfront/engine/WinnerReplay";
-import { fork } from "child_process";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -85,8 +84,12 @@ function runChild(
 ): Promise<ReplayedWinner | null> {
   const gameID = gameStart.gameID;
   const start = Date.now();
-  return new Promise((resolve) => {
+  return new Promise(async (resolve) => {
     let response: ReplayResponse | null = null;
+    // Import lazily: the Android LAN host never replays in a child process,
+    // and embedded mobile Node runtimes do not provide desktop child-process
+    // semantics.
+    const { fork } = await import("child_process");
     const child = fork(CHILD, [], {
       // Structured clone: the stats carry bigints, which JSON cannot.
       serialization: "advanced",
