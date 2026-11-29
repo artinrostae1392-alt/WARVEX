@@ -28,7 +28,8 @@ Status: implementation branch opened from the verified Android/LAN technical aud
 - [x] Anonymous persistent-ID joins without account refresh
 - [x] Skip cloud server discovery, ranked matchmaking, privilege polling, remote previews, cloud archives, and child-process winner replay in LAN mode
 - [x] Desktop launcher builds the web client and starts the local host
-- [ ] Android app with embedded ARM64 Node runtime and foreground service
+- [x] Android app wrapper, JNI Node entrypoint, foreground service, and ARM64 APK workflow scaffolded
+- [ ] Successful APK build and physical-device verification
 - [ ] QR / room invitation UI
 - [ ] Automated no-outbound-network integration tests
 - [ ] Physical device-to-device hotspot test
