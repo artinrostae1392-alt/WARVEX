@@ -65,7 +65,7 @@ jobs:
             --output "${RUNNER_TEMP}/node-mobile-android.zip"
           echo "87ac319660b9dbff1c3a878d5dec2e15560a42f04d7660c8ddaf87c24627ac82  ${RUNNER_TEMP}/node-mobile-android.zip" | sha256sum --check
           unzip -q "${RUNNER_TEMP}/node-mobile-android.zip" -d mobile/android/node-mobile
-          find mobile/android/node-mobile -type f -path '*/arm64-v8a/*.so' ! -name 'libnode.so' \
+          find mobile/android/node-mobile -type f -path '*/arm64-v8a/*.so' \
             -exec cp {} mobile/android/app/src/main/jniLibs/arm64-v8a/ \;
 
       - name: Build Android APK
