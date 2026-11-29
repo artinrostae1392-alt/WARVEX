@@ -84,13 +84,14 @@ function runChild(
 ): Promise<ReplayedWinner | null> {
   const gameID = gameStart.gameID;
   const start = Date.now();
-  return new Promise(async (resolve) => {
-    let response: ReplayResponse | null = null;
-    // Import lazily: the Android LAN host never replays in a child process,
-    // and embedded mobile Node runtimes do not provide desktop child-process
-    // semantics.
-    const { fork } = await import("child_process");
-    const child = fork(CHILD, [], {
+  // Import lazily: the Android LAN host never replays in a child process,
+  // and embedded mobile Node runtimes do not provide desktop child-process
+  // semantics.
+  return import("child_process").then(
+    ({ fork }) =>
+      new Promise((resolve) => {
+        let response: ReplayResponse | null = null;
+        const child = fork(CHILD, [], {
       // Structured clone: the stats carry bigints, which JSON cannot.
       serialization: "advanced",
       // Inherits the tsx loader the server runs under.
@@ -151,6 +152,6 @@ function runChild(
       log.error(`could not send game to winner replay: ${error}`, { gameID });
       child.kill("SIGKILL");
       finish(null);
-    });
-  });
+        });
+  );
 }
