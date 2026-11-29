@@ -47,7 +47,8 @@
     "gen-map-schema": "tsx scripts/genMapInfoSchema.ts && npx --no-install oxfmt --write map-generator/info.schema.json",
     "inst": "npm ci --ignore-scripts",
     "build:cosmetic-preview": "tsx scripts/buildCosmeticPreview.ts",
-    "lan:host": "node scripts/lan-host.mjs"
+    "lan:host": "node scripts/lan-host.mjs",
+    "build:lan-android-assets": "node scripts/buildLanAndroidAssets.mjs"
   },
   "lint-staged": {
     "**/*.{js,mjs,cjs,ts,jsx,tsx}": [
