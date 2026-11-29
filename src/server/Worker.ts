@@ -369,6 +369,22 @@ export async function startWorker() {
       },
     }),
   );
+  if (ServerEnv.isLanMode()) {
+    // Serve Vite's production assets from static/, but keep index.html out of
+    // express.static so RenderHtml can inject the local server configuration.
+    app.use(
+      express.static(path.join(__dirname, "../../static"), {
+        index: false,
+        setHeaders: (res) => {
+          applyStaticAssetCacheControl(
+            res.setHeader.bind(res),
+            res.req.originalUrl,
+          );
+        },
+      }),
+    );
+  }
+
   app.use(
     "/maps",
     express.static(path.join(__dirname, "../../static/maps"), {
@@ -381,21 +397,7 @@ export async function startWorker() {
     }),
   );
 
-  // A LAN host serves the compiled browser client itself. Online deployments
-  // continue to use the master/Vite/nginx shell paths unchanged.
-  if (ServerEnv.isLanMode()) {
-    app.get("/{*splat}", async (_req, res) => {
-      try {
-        await renderAppShell(
-          res,
-          path.join(__dirname, "../../static/index.html"),
-        );
-      } catch (error) {
-        log.error("Error rendering LAN app shell:", error);
-        res.status(500).send("WARVEX could not load its web client. Build the client first.");
-      }
-    });
-  }
+
   app.use(
     rateLimit({
       windowMs: 1000, // 1 second
@@ -1155,6 +1157,22 @@ export async function startWorker() {
       ws.removeAllListeners();
     });
   });
+
+  // Serve the rendered application shell only after API and game routes
+  // have had the opportunity to handle their own paths.
+  if (ServerEnv.isLanMode()) {
+    app.get("/{*splat}", async (_req, res) => {
+      try {
+        await renderAppShell(
+          res,
+          path.join(__dirname, "../../static/index.html"),
+        );
+      } catch (error) {
+        log.error("Error rendering LAN app shell:", error);
+        res.status(500).send("WARVEX could not load its web client. Build the client first.");
+      }
+    });
+  }
 
   // The load balancer will handle routing to this server based on path
   const PORT = ServerEnv.workerPortByIndex(workerId);
