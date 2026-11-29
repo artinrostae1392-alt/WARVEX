@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
     private boolean isHostReady(String baseUrl) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(baseUrl + "/api/lan/health").openConnection();
+            connection = (HttpURLConnection) new URL(baseUrl + "/").openConnection();
             connection.setConnectTimeout(700);
             connection.setReadTimeout(700);
             return connection.getResponseCode() == 200;
