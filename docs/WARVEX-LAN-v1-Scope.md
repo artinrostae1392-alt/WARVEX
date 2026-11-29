@@ -21,6 +21,18 @@ Status: implementation branch opened from the verified Android/LAN technical aud
 - Bluetooth is not part of v1.
 - Android hosting requires an APK with an embedded ARM64 Node runtime and a foreground service; a WebView-only wrapper is not a host.
 
+## Implementation progress
+
+- [x] Explicit LAN runtime flag and single-worker entrypoint
+- [x] Local static client shell and same-origin game/API/WebSocket routing
+- [x] Anonymous persistent-ID joins without account refresh
+- [x] Skip cloud server discovery, ranked matchmaking, privilege polling, remote previews, cloud archives, and child-process winner replay in LAN mode
+- [x] Desktop launcher builds the web client and starts the local host
+- [ ] Android app with embedded ARM64 Node runtime and foreground service
+- [ ] QR / room invitation UI
+- [ ] Automated no-outbound-network integration tests
+- [ ] Physical device-to-device hotspot test
+
 ## Completion gates
 
 1. A distinct LAN runtime profile exists and cannot be enabled accidentally in public deployments.
