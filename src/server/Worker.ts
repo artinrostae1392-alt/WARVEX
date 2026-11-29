@@ -410,6 +410,20 @@ export async function startWorker() {
     next();
   });
 
+  if (ServerEnv.isLanMode()) {
+    app.get("/api/lan/health", (_req, res) => {
+      res.json({ status: "ok", mode: "lan" });
+    });
+    app.post("/api/lan/shutdown", (req, res) => {
+      const remote = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+      if (remote !== "127.0.0.1" && remote !== "::1") {
+        return res.status(403).json({ error: "Local host control only" });
+      }
+      res.status(202).json({ stopping: true });
+      setTimeout(() => process.exit(0), 200);
+    });
+  }
+
   // Create a new private game. The worker mints an id that belongs to itself
   // and returns it, so callers don't need to know the sharding. nginx (and the
   // vite dev proxy) randomly route here to spread new games across workers.
