@@ -1,5 +1,7 @@
 #include <jni.h>
-#include <node.h>
+namespace node {
+int Start(int argc, char* argv[]);
+}
 
 #include <cstdlib>
 #include <unistd.h>
