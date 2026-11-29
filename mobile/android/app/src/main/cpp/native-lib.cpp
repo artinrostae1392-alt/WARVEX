@@ -1,10 +1,10 @@
 #include <jni.h>
+#include <cstdlib>
+#include <unistd.h>
+
 namespace node {
 int Start(int argc, char* argv[]);
 }
-
-#include <cstdlib>
-#include <unistd.h>
 
 extern "C" JNIEXPORT jint JNICALL
 Java_io_warvex_mobile_NativeNode_startNode(
@@ -22,11 +22,23 @@ Java_io_warvex_mobile_NativeNode_startNode(
     setenv("HOME", root, 1);
     setenv("UV_THREADPOOL_SIZE", "2", 1);
     setenv("WARVEX_LAN_MODE", "1", 1);
-    chdir(root);
 
-    char arg0[] = "node";
-    char arg1[] = "src/server/Server.mjs";
-    char* argv[] = {arg0, arg1, nullptr};
+    if (chdir(root) != 0) {
+        env->ReleaseStringUTFChars(cache_path, cache);
+        env->ReleaseStringUTFChars(root_path, root);
+        return static_cast<jint>(1);
+    }
+
+    // node::Start expects libuv-compatible argv strings to live in one
+    // contiguous character buffer. Separate local arrays can corrupt startup
+    // on mobile builds, so keep both arguments in this single literal buffer.
+    char argumentStorage[] = "node\0src/server/Server.mjs\0";
+    char* argv[] = {
+        argumentStorage,
+        argumentStorage + sizeof("node"),
+        nullptr
+    };
+
     const int result = node::Start(2, argv);
 
     env->ReleaseStringUTFChars(cache_path, cache);
