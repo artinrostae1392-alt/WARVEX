@@ -157,6 +157,7 @@ export class ClientEnv {
     }
     ClientEnv.values = {
       gameEnv: parseGameEnv(bc.gameEnv),
+      lanMode: bc.lanMode === true,
       // Worker-count source, when the page carries one: web shells inject
       // the cluster map + own letter; desktop shells predating the map
       // inject the numWorkers scalar. Either shape hydrates — the shell
@@ -191,6 +192,9 @@ export class ClientEnv {
   // takes a source so we don't have to keep them in sync by hand.
   static env(): GameEnv {
     return ClientEnv.get().gameEnv;
+  }
+  static isLanMode(): boolean {
+    return ClientEnv.get().lanMode === true;
   }
   static stripePublishableKey(): string | undefined {
     return ClientEnv.get().stripePublishableKey;
@@ -658,6 +662,8 @@ export function deriveShareBase(
 
 export interface ClientEnvValues {
   gameEnv: GameEnv;
+  /** Explicit private local-host profile; never inferred from dev alone. */
+  lanMode?: boolean;
   // A worker-count source, when the page names a server at all: cluster +
   // instanceLetter from a web shell, or the legacy numWorkers scalar from a
   // desktop shell that predates the cluster map. A static page carries
