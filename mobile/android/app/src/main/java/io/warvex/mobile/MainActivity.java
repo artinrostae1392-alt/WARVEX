@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -87,8 +88,18 @@ public final class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new LanHostBridge(), "WarvexAndroid");
         setContentView(webView);
         webView.loadUrl("http://127.0.0.1:9000/");
+    }
+
+    /** Exposes only the host's local HTTP origin to the trusted local WebView. */
+    public static final class LanHostBridge {
+        @JavascriptInterface
+        public String getLanBaseUrl() {
+            String ip = HostService.localAddress();
+            return ip == null ? "" : "http://" + ip + ":9000";
+        }
     }
 
     @Override
