@@ -54,12 +54,14 @@ jobs:
 
       - name: Download pinned Node.js Mobile ARM64 runtime
         run: |
-          mkdir -p mobile/android/node-mobile
+          mkdir -p mobile/android/node-mobile mobile/android/app/src/main/jniLibs/arm64-v8a
           curl --fail --location --retry 3 \
             "https://github.com/fogtape/nodejs-mobile/releases/download/v24.22.1-0/nodejs-mobile-android-lite-24.22.1-0.zip" \
             --output "${RUNNER_TEMP}/node-mobile-android.zip"
           echo "87ac319660b9dbff1c3a878d5dec2e15560a42f04d7660c8ddaf87c24627ac82  ${RUNNER_TEMP}/node-mobile-android.zip" | sha256sum --check
           unzip -q "${RUNNER_TEMP}/node-mobile-android.zip" -d mobile/android/node-mobile
+          find mobile/android/node-mobile -type f -path '*/arm64-v8a/*.so' \
+            -exec cp {} mobile/android/app/src/main/jniLibs/arm64-v8a/ \;
 
       - name: Build Android APK
         working-directory: mobile/android
