@@ -20,7 +20,10 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DNODE_MOBILE_ROOT=${rootProject.projectDir}/node-mobile")
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DNODE_MOBILE_ROOT=${rootProject.projectDir}/node-mobile",
+                )
                 cppFlags += listOf("-std=c++17")
             }
         }
