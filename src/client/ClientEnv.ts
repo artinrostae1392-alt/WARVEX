@@ -157,6 +157,7 @@ export class ClientEnv {
     }
     ClientEnv.values = {
       gameEnv: parseGameEnv(bc.gameEnv),
+      lanMode: (bc as typeof bc & { lanMode?: boolean }).lanMode === true,
       // Worker-count source, when the page carries one: web shells inject
       // the cluster map + own letter; desktop shells predating the map
       // inject the numWorkers scalar. Either shape hydrates — the shell
@@ -191,6 +192,9 @@ export class ClientEnv {
   // takes a source so we don't have to keep them in sync by hand.
   static env(): GameEnv {
     return ClientEnv.get().gameEnv;
+  }
+  static isLanMode(): boolean {
+    return ClientEnv.get().lanMode === true;
   }
   static stripePublishableKey(): string | undefined {
     return ClientEnv.get().stripePublishableKey;
@@ -464,6 +468,7 @@ export class ClientEnv {
   // (`${shareOrigin()}${gamePath(id)}`); shareBase() is the variant that keeps
   // the current page's path, for a link that differs only in its #hash.
   static shareOrigin(): string {
+    if (ClientEnv.isLanMode()) return lanShareOrigin();
     return deriveShareOrigin(
       shareBootstrap,
       window.location.protocol,
@@ -471,6 +476,9 @@ export class ClientEnv {
     );
   }
   static shareBase(): string {
+    if (ClientEnv.isLanMode()) {
+      return lanShareOrigin() + window.location.pathname;
+    }
     return deriveShareBase(
       shareBootstrap,
       window.location.protocol,
@@ -658,6 +666,8 @@ export function deriveShareBase(
 
 export interface ClientEnvValues {
   gameEnv: GameEnv;
+  /** Explicit private local-host profile; never inferred from dev alone. */
+  lanMode?: boolean;
   // A worker-count source, when the page names a server at all: cluster +
   // instanceLetter from a web shell, or the legacy numWorkers scalar from a
   // desktop shell that predates the cluster map. A static page carries
@@ -678,4 +688,20 @@ export interface ClientEnvValues {
   gitCommit: string;
   serverHost?: string;
   siteHost?: string;
+}
+
+
+/** The Android host runs its WebView on loopback; invite links must use the
+ * phone's Wi-Fi/hotspot address so other devices can open them. */
+function lanShareOrigin(): string {
+  const bridge = (
+    window as Window & {
+      WarvexAndroid?: { getLanBaseUrl?: () => string };
+    }
+  ).WarvexAndroid;
+  const hostOrigin = bridge?.getLanBaseUrl?.();
+  if (hostOrigin?.startsWith("http://") && !hostOrigin.includes("127.0.0.1")) {
+    return hostOrigin.replace(/\/$/, "");
+  }
+  return window.location.origin;
 }

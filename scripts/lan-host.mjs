@@ -23,25 +23,54 @@ if (process.env.LAN_HOST) {
 } else {
   console.log("No LAN IPv4 address was detected. Connect to Wi-Fi or a hotspot first.");
 }
-console.log("\nStarting the game server and web client. Keep this terminal open.");
-console.log("Do not expose this development server to the public internet.\n");
+console.log("\nBuilding the WARVEX web client for the local host...");
 
 const npmCli = process.env.npm_execpath;
 if (!npmCli) {
   console.error("Run this launcher through npm: npm run lan:host");
   process.exit(1);
 }
-const child = spawn(process.execPath, [npmCli, "run", "dev:host"], {
-  stdio: "inherit",
-  env: { ...process.env, SKIP_BROWSER_OPEN: "true" },
-});
-child.on("error", (error) => {
-  console.error("Could not start npm:", error.message);
+
+let activeChild;
+const runNpm = (args, env = process.env) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [npmCli, ...args], {
+      stdio: "inherit",
+      env,
+    });
+    activeChild = child;
+    child.once("error", (error) => {
+      activeChild = undefined;
+      reject(error);
+    });
+    child.once("exit", (code, signal) => {
+      activeChild = undefined;
+      if (signal) reject(new Error(`npm ${args.join(" ")} stopped by ${signal}`));
+      else if (code !== 0) reject(new Error(`npm ${args.join(" ")} exited with ${code}`));
+      else resolve();
+    });
+  });
+
+process.on("SIGINT", () => activeChild?.kill("SIGINT"));
+process.on("SIGTERM", () => activeChild?.kill("SIGTERM"));
+
+try {
+  await runNpm(["run", "build-prod"]);
+  console.log("\nStarting WARVEX LAN host. Keep this terminal open.");
+  console.log("Only devices on your trusted Wi-Fi/hotspot should join.\n");
+  const port = process.env.PORT ?? "9000";
+  if (process.env.LAN_HOST) {
+    console.log(`Join at http://${process.env.LAN_HOST}:${port}`);
+  } else if (addresses.length) {
+    console.log("Share one of these addresses with other devices:");
+    for (const item of addresses) console.log(`  http://${item.address}:${port}  (${item.name})`);
+  }
+  await runNpm(["run", "start:server"], {
+    ...process.env,
+    WARVEX_LAN_MODE: "1",
+    PORT: port,
+  });
+} catch (error) {
+  console.error("WARVEX LAN host failed:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
-});
-child.on("exit", (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  else process.exitCode = code ?? 1;
-});
-process.on("SIGINT", () => child.kill("SIGINT"));
-process.on("SIGTERM", () => child.kill("SIGTERM"));
+}

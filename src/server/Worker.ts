@@ -67,6 +67,7 @@ import { resolveVerifiedJoin } from "./Privilege";
 import { loadGatekeeper } from "./Gatekeeper";
 import { MapPlaylist } from "./MapPlaylist";
 import { setNoStoreHeaders } from "./NoStoreHeaders";
+import { renderAppShell } from "./RenderHtml";
 import { PrivilegeRefresher } from "./PrivilegeRefresher";
 import { startRankedCheckinLoops } from "./RankedCheckin";
 import { rejoinOrClose } from "./Rejoin";
@@ -311,21 +312,23 @@ export async function startWorker() {
   const lobbyService = new WorkerLobbyService(server, wss, gm, log);
   const singleplayerPresence = new SingleplayerPresence();
 
-  setTimeout(
-    () => {
-      // The ranked loop follows the deployment-active flag the master pushes
-      // to this worker (OPE-469): a draining, standby or fenced server keeps
-      // the games it has but stops offering new matches.
-      startRankedCheckinLoops({
-        gm,
-        playlist,
-        workerId,
-        log,
-        isActive: () => lobbyService.isDeploymentActive(),
-      });
-    },
-    1000 + Math.random() * 2000,
-  );
+  if (!ServerEnv.isLanMode()) {
+    setTimeout(
+      () => {
+        // The ranked loop follows the deployment-active flag the master pushes
+        // to this worker (OPE-469): a draining, standby or fenced server keeps
+        // the games it has but stops offering new matches.
+        startRankedCheckinLoops({
+          gm,
+          playlist,
+          workerId,
+          log,
+          isActive: () => lobbyService.isDeploymentActive(),
+        });
+      },
+      1000 + Math.random() * 2000,
+    );
+  }
 
   if (ServerEnv.otelEnabled()) {
     initWorkerMetrics(gm, lobbyService, singleplayerPresence);
@@ -337,7 +340,11 @@ export async function startWorker() {
     ServerEnv.jwtIssuer() + "/reserved_clan_tags",
     log,
   );
-  void privilegeRefresher.start();
+  // LAN sessions use the local fail-open privilege checker. Never poll the
+  // public cosmetics or reserved-clan endpoints from an offline host.
+  if (!ServerEnv.isLanMode()) {
+    void privilegeRefresher.start();
+  }
 
   // Ahead of everything that can reject a request — the worker-prefix check
   // below and the rate limiter further down — so that a 404 or a 429 still
@@ -362,6 +369,22 @@ export async function startWorker() {
       },
     }),
   );
+  if (ServerEnv.isLanMode()) {
+    // Serve Vite's production assets from static/, but keep index.html out of
+    // express.static so RenderHtml can inject the local server configuration.
+    app.use(
+      express.static(path.join(__dirname, "../../static"), {
+        index: false,
+        setHeaders: (res) => {
+          applyStaticAssetCacheControl(
+            res.setHeader.bind(res),
+            res.req.originalUrl,
+          );
+        },
+      }),
+    );
+  }
+
   app.use(
     "/maps",
     express.static(path.join(__dirname, "../../static/maps"), {
@@ -373,6 +396,8 @@ export async function startWorker() {
       },
     }),
   );
+
+
   app.use(
     rateLimit({
       windowMs: 1000, // 1 second
@@ -384,6 +409,20 @@ export async function startWorker() {
     setNoStoreHeaders(res);
     next();
   });
+
+  if (ServerEnv.isLanMode()) {
+    app.get("/api/lan/health", (_req, res) => {
+      res.json({ status: "ok", mode: "lan" });
+    });
+    app.post("/api/lan/shutdown", (req, res) => {
+      const remote = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+      if (remote !== "127.0.0.1" && remote !== "::1") {
+        return res.status(403).json({ error: "Local host control only" });
+      }
+      res.status(202).json({ stopping: true });
+      setTimeout(() => process.exit(0), 200);
+    });
+  }
 
   // Create a new private game. The worker mints an id that belongs to itself
   // and returns it, so callers don't need to know the sharding. nginx (and the
@@ -1132,6 +1171,22 @@ export async function startWorker() {
       ws.removeAllListeners();
     });
   });
+
+  // Serve the rendered application shell only after API and game routes
+  // have had the opportunity to handle their own paths.
+  if (ServerEnv.isLanMode()) {
+    app.get("/{*splat}", async (_req, res) => {
+      try {
+        await renderAppShell(
+          res,
+          path.join(__dirname, "../../static/index.html"),
+        );
+      } catch (error) {
+        log.error("Error rendering LAN app shell:", error);
+        res.status(500).send("WARVEX could not load its web client. Build the client first.");
+      }
+    });
+  }
 
   // The load balancer will handle routing to this server based on path
   const PORT = ServerEnv.workerPortByIndex(workerId);

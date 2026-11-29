@@ -36,6 +36,10 @@ export class ServerEnv {
   static env(): GameEnv {
     return ServerEnv.gameEnv;
   }
+  /** True only for the explicitly launched private LAN host profile. */
+  static isLanMode(): boolean {
+    return process.env.WARVEX_LAN_MODE === "1";
+  }
   static gameEnvName(): string {
     switch (ServerEnv.gameEnv) {
       case GameEnv.Dev:
@@ -52,6 +56,7 @@ export class ServerEnv {
   // deploy after this letter has fully drained. Dev defaults to 2, matching
   // vite.config.ts's proxy; a deployed server without it refuses boot.
   static numWorkers(): number {
+    if (ServerEnv.isLanMode()) return 1;
     const raw = process.env.NUM_WORKERS;
     if (raw === undefined || raw.length === 0) {
       if (ServerEnv.gameEnv === GameEnv.Dev) return 2;
@@ -154,6 +159,13 @@ export class ServerEnv {
     return ServerEnv.workerPortByIndex(ServerEnv.workerIndex(gameID));
   }
   static workerPortByIndex(index: number): number {
+    if (ServerEnv.isLanMode()) {
+      const port = Number(process.env.PORT ?? "9000");
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error(`Invalid LAN PORT: ${JSON.stringify(process.env.PORT)}`);
+      }
+      return port;
+    }
     return 3001 + index;
   }
   // Mint a game id under this deployment's instance letter.

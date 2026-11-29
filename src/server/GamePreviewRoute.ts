@@ -52,6 +52,7 @@ export function registerGamePreviewRoute(opts: {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 1500);
+    if (ServerEnv.isLanMode()) return null;
     try {
       const apiDomain = ServerEnv.jwtIssuer();
       const encodedID = encodeURIComponent(gameID);

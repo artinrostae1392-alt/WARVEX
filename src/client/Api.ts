@@ -2434,7 +2434,10 @@ export async function createLobby(): Promise<{
   // behaved before the list existed, and the signal that moves such a tab
   // off a deployment on its way out is the lobby feed's commit compare and
   // drain flag, not this.
-  if ((await ensureServerList()) === "outdated") {
+  if (
+    !ClientEnv.isLanMode() &&
+    (await ensureServerList()) === "outdated"
+  ) {
     throw new Error(
       "createLobby: this build has no server; a newer version is available",
     );
@@ -2485,7 +2488,7 @@ export async function createNextLobby(
   // check either, unlike createLobby: this continues an existing game on
   // the server that game already lives on, rather than starting something
   // new somewhere.
-  await ensureServerList();
+  if (!ClientEnv.isLanMode()) await ensureServerList();
   const token = await getPlayToken();
   const response = await fetch(
     `${ClientEnv.gameHttpBase(previousGameID)}/${ClientEnv.gameWorkerPath(previousGameID)}/api/create_game?previous=${previousGameID}`,
