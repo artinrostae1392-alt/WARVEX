@@ -39,7 +39,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(10,18,38));
         getWindow().setNavigationBarColor(Color.rgb(10,18,38));
-        showMenu();
+        showLoadingScreen();
+        startLocalGame(true);
         if (Build.VERSION.SDK_INT >= 33
             && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -47,7 +48,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showMenu() {
+    private void showLoadingScreen() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -56,18 +57,9 @@ public final class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("WARVEX");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(34);
+        title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1,-2));
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Choose how you want to play");
-        subtitle.setTextColor(Color.LTGRAY);
-        subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0,8,0,28);
-        root.addView(subtitle);
-        addButton("SINGLE PLAYER  •  OFFLINE", v -> startLocalGame(false));
-        addButton("HOST LOCAL MATCH", v -> startLocalGame(true));
-        addButton("FIND LOCAL MATCH", v -> discoverGames());
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setGravity(Gravity.CENTER);
@@ -166,7 +158,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if(webView!=null && webView.canGoBack()) webView.goBack();
-        else { if(webView!=null){webView.destroy();webView=null;} pageLoaded=false; showMenu(); }
+        else { finish(); }
     }
 
     @Override protected void onDestroy() {
