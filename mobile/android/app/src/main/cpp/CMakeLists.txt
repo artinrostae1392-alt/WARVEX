@@ -8,13 +8,19 @@ endif()
 file(GLOB_RECURSE NODE_LIBRARIES "${NODE_MOBILE_ROOT}/*/libnode.so")
 file(GLOB_RECURSE NODE_HEADERS "${NODE_MOBILE_ROOT}/*/node.h")
 
-list(LENGTH NODE_LIBRARIES NODE_LIBRARY_COUNT)
+set(NODE_LIBRARY "")
+foreach(candidate IN LISTS NODE_LIBRARIES)
+    if(candidate MATCHES "/${ANDROID_ABI}/libnode\\.so$")
+        set(NODE_LIBRARY "${candidate}")
+        break()
+    endif()
+endforeach()
+
 list(LENGTH NODE_HEADERS NODE_HEADER_COUNT)
-if(NODE_LIBRARY_COUNT LESS 1 OR NODE_HEADER_COUNT LESS 1)
-    message(FATAL_ERROR "Node.js Mobile SDK is missing libnode.so or node.h")
+if(NOT NODE_LIBRARY OR NODE_HEADER_COUNT LESS 1)
+    message(FATAL_ERROR "Node.js Mobile SDK is missing libnode.so for ${ANDROID_ABI} or node.h")
 endif()
 
-list(GET NODE_LIBRARIES 0 NODE_LIBRARY)
 list(GET NODE_HEADERS 0 NODE_HEADER)
 get_filename_component(NODE_INCLUDE_DIR "${NODE_HEADER}" DIRECTORY)
 
