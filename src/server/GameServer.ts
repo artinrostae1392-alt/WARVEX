@@ -198,8 +198,10 @@ function defaultGameServerDeps(): GameServerDeps {
     archive: lanMode
       ? async () => {}
       : (record) => archive(finalizeGameRecord(record)),
-    replayWinner: replayWinnerInChild,
-    replayPending: () => winnerReplayMetrics.pending,
+    // Android's embedded runtime should not need a forked replay process;
+    // an unconfirmed local vote is sufficient for an unarchived LAN match.
+    replayWinner: lanMode ? async () => null : replayWinnerInChild,
+    replayPending: () => (lanMode ? 0 : winnerReplayMetrics.pending),
     // Purchased bot tribes are an online account feature; use normal
     // generated names in an offline LAN match.
     fetchTribes: lanMode ? async () => [] : fetchCustomTribes,
