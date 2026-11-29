@@ -616,6 +616,9 @@ export function currentSessionSub(): string | null {
 export async function userAuth(
   shouldRefresh: boolean = true,
 ): Promise<UserAuth> {
+  // Local LAN play is anonymous and offline: do not attempt cookie refresh or
+  // any account API exchange while the explicit local-host profile is active.
+  if (ClientEnv.isLanMode()) return false;
   try {
     const jwt = __jwt;
     if (!jwt) {
@@ -1052,6 +1055,7 @@ export function currentPublicId(): string | null {
 
 // WARNING: DO NOT EXPOSE THIS ID
 export async function getPlayToken(): Promise<string> {
+  if (ClientEnv.isLanMode()) return getPersistentID();
   const result = await userAuth();
   if (result !== false) return result.jwt;
   return getPersistentIDFromLocalStorage();
