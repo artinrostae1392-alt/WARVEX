@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "android-host/lan-runtime"]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
