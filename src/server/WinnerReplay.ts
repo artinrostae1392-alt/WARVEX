@@ -92,66 +92,67 @@ function runChild(
       new Promise((resolve) => {
         let response: ReplayResponse | null = null;
         const child = fork(CHILD, [], {
-      // Structured clone: the stats carry bigints, which JSON cannot.
-      serialization: "advanced",
-      // Inherits the tsx loader the server runs under.
-      execArgv: [...process.execArgv, `--max-old-space-size=${MAX_HEAP_MB}`],
-    });
-    if (child.pid !== undefined) {
-      try {
-        os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
-      } catch (error) {
-        log.warn(`could not lower replay priority: ${error}`, { gameID });
-      }
-    }
-    // Settles exactly once. "exit" may never follow "error" (a failed spawn
-    // or send), and a stuck promise would stall this worker's queue for good.
-    let settled = false;
-    const finish = (result: ReplayedWinner | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      winnerReplayMetrics.runs++;
-      winnerReplayMetrics.seconds += (Date.now() - start) / 1000;
-      resolve(result);
-    };
-    const timer = setTimeout(() => {
-      log.error("winner replay timed out", { gameID, timeoutMs: TIMEOUT_MS });
-      child.kill("SIGKILL");
-      finish(null);
-    }, TIMEOUT_MS);
-    child.on("message", (msg: ReplayResponse) => {
-      response = msg;
-    });
-    child.on("error", (error) => {
-      log.error(`winner replay process error: ${error}`, { gameID });
-      child.kill("SIGKILL");
-      finish(null);
-    });
-    child.on("exit", (code, signal) => {
-      const res = response as ReplayResponse | null;
-      if (res?.ok) {
-        log.info("winner replay finished", {
-          gameID,
-          durationMs: Date.now() - start,
-          tick: res.result.tick,
+          // Structured clone: the stats carry bigints, which JSON cannot.
+          serialization: "advanced",
+          // Inherits the tsx loader the server runs under.
+          execArgv: [...process.execArgv, `--max-old-space-size=${MAX_HEAP_MB}`],
         });
-        finish(res.result);
-        return;
-      }
-      log.error("winner replay failed", {
-        gameID,
-        error: res?.error,
-        code,
-        signal,
-      });
-      finish(null);
-    });
-    child.send({ gameStart, turns } satisfies ReplayRequest, (error) => {
-      if (error === null) return;
-      log.error(`could not send game to winner replay: ${error}`, { gameID });
-      child.kill("SIGKILL");
-      finish(null);
+        if (child.pid !== undefined) {
+          try {
+            os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
+          } catch (error) {
+            log.warn(`could not lower replay priority: ${error}`, { gameID });
+          }
+        }
+        // Settles exactly once. "exit" may never follow "error" (a failed
+        // spawn or send), and a stuck promise would stall this worker's queue.
+        let settled = false;
+        const finish = (result: ReplayedWinner | null) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          winnerReplayMetrics.runs++;
+          winnerReplayMetrics.seconds += (Date.now() - start) / 1000;
+          resolve(result);
+        };
+        const timer = setTimeout(() => {
+          log.error("winner replay timed out", { gameID, timeoutMs: TIMEOUT_MS });
+          child.kill("SIGKILL");
+          finish(null);
+        }, TIMEOUT_MS);
+        child.on("message", (msg: ReplayResponse) => {
+          response = msg;
         });
+        child.on("error", (error) => {
+          log.error(`winner replay process error: ${error}`, { gameID });
+          child.kill("SIGKILL");
+          finish(null);
+        });
+        child.on("exit", (code, signal) => {
+          const res = response as ReplayResponse | null;
+          if (res?.ok) {
+            log.info("winner replay finished", {
+              gameID,
+              durationMs: Date.now() - start,
+              tick: res.result.tick,
+            });
+            finish(res.result);
+            return;
+          }
+          log.error("winner replay failed", {
+            gameID,
+            error: res?.error,
+            code,
+            signal,
+          });
+          finish(null);
+        });
+        child.send({ gameStart, turns } satisfies ReplayRequest, (error) => {
+          if (error === null) return;
+          log.error(`could not send game to winner replay: ${error}`, { gameID });
+          child.kill("SIGKILL");
+          finish(null);
+        });
+      }),
   );
 }
