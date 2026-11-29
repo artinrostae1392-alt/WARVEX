@@ -26,6 +26,7 @@
         <service
             android:name=".HostService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice"
+            android:process=":warvex_node" />
     </application>
 </manifest>
