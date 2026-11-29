@@ -11,6 +11,7 @@ import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.TextView;
@@ -86,7 +87,20 @@ public final class MainActivity extends Activity {
         settings.setLoadsImagesAutomatically(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
-        webView.setWebViewClient(new WebViewClient());
+        // The JavaScript bridge exposes the host LAN address. Keep it
+        // available only to the trusted loopback-served game shell.
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                WebView view,
+                WebResourceRequest request
+            ) {
+                String scheme = request.getUrl().getScheme();
+                String host = request.getUrl().getHost();
+                return !("http".equals(scheme)
+                    && ("127.0.0.1".equals(host) || "localhost".equals(host)));
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new LanHostBridge(), "WarvexAndroid");
         setContentView(webView);
