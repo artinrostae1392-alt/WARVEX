@@ -192,11 +192,17 @@ function mintGroupToken(): string {
 }
 
 function defaultGameServerDeps(): GameServerDeps {
+  const lanMode = ServerEnv.isLanMode();
   return {
-    archive: (record) => archive(finalizeGameRecord(record)),
+    // A private offline match must never attempt to upload a game record.
+    archive: lanMode
+      ? async () => {}
+      : (record) => archive(finalizeGameRecord(record)),
     replayWinner: replayWinnerInChild,
     replayPending: () => winnerReplayMetrics.pending,
-    fetchTribes: fetchCustomTribes,
+    // Purchased bot tribes are an online account feature; use normal
+    // generated names in an offline LAN match.
+    fetchTribes: lanMode ? async () => [] : fetchCustomTribes,
     env: () => ServerEnv.env(),
     turnIntervalMs: () => ServerEnv.turnIntervalMs(),
     gatekeeper: noopGatekeeper,
