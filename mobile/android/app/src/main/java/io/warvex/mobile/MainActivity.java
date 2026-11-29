@@ -7,138 +7,171 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView status;
+    private LinearLayout root;
     private WebView webView;
     private boolean pageLoaded;
+    private boolean hosting;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.rgb(10, 18, 38));
-        getWindow().setNavigationBarColor(Color.rgb(10, 18, 38));
-        status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(17);
-        status.setBackgroundColor(Color.rgb(10, 18, 38));
-        status.setGravity(android.view.Gravity.CENTER);
-        status.setText("Starting WARVEX local host…\n\nKeep this app open while hosting.");
-        setContentView(status);
-
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(10,18,38));
+        getWindow().setNavigationBarColor(Color.rgb(10,18,38));
+        showMenu();
         if (Build.VERSION.SDK_INT >= 33
             && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(
-                new String[] { android.Manifest.permission.POST_NOTIFICATIONS },
-                42
-            );
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},42);
         }
+    }
 
-        Intent service = new Intent(this, HostService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
-        else startService(service);
-        handler.postDelayed(this::checkHost, 1000);
+    private void showMenu() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(28,32,28,32);
+        root.setBackgroundColor(Color.rgb(10,18,38));
+        TextView title = new TextView(this);
+        title.setText("WARVEX");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(34);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title, new LinearLayout.LayoutParams(-1,-2));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Choose how you want to play");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0,8,0,28);
+        root.addView(subtitle);
+        addButton("SINGLE PLAYER  •  OFFLINE", v -> startLocalGame(false));
+        addButton("HOST LOCAL MATCH", v -> startLocalGame(true));
+        addButton("FIND LOCAL MATCH", v -> discoverGames());
+        status = new TextView(this);
+        status.setTextColor(Color.LTGRAY);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0,22,0,0);
+        root.addView(status,new LinearLayout.LayoutParams(-1,-2));
+        setContentView(root);
+    }
+
+    private void addButton(String label, View.OnClickListener action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(34,75,130)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,8,0,8);
+        root.addView(b,lp);
+        b.setOnClickListener(action);
+    }
+
+    private void startLocalGame(boolean host) {
+        hosting = host;
+        pageLoaded = false;
+        status.setText(host ? "Starting local match host…" : "Starting offline game…");
+        Intent service = new Intent(this,HostService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
+        handler.postDelayed(this::checkHost,500);
     }
 
     private void checkHost() {
         if (isFinishing() || pageLoaded) return;
         new Thread(() -> {
-            boolean ready = false;
-            HttpURLConnection connection = null;
+            boolean ready=false;
+            HttpURLConnection c=null;
             try {
-                connection = (HttpURLConnection) new URL(
-                    "http://127.0.0.1:9000/api/lan/health"
-                ).openConnection();
-                connection.setConnectTimeout(1000);
-                connection.setReadTimeout(1000);
-                ready = connection.getResponseCode() == 200;
-            } catch (Exception ignored) {
-            } finally {
-                if (connection != null) connection.disconnect();
-            }
-            final boolean isReady = ready;
+                c=(HttpURLConnection)new URL("http://127.0.0.1:9000/api/lan/health").openConnection();
+                c.setConnectTimeout(1000); c.setReadTimeout(1000);
+                ready=c.getResponseCode()==200;
+            } catch(Exception ignored) {} finally { if(c!=null)c.disconnect(); }
+            final boolean ok=ready;
             runOnUiThread(() -> {
-                if (isReady && !pageLoaded) showGame();
-                else if (!pageLoaded) {
-                    String ip = HostService.localAddress();
-                    status.setText(
-                        "Starting WARVEX…\n\n"
-                        + (ip == null ? "Connect to Wi-Fi or a hotspot" :
-                           "Other devices: http://" + ip + ":9000")
-                    );
-                    handler.postDelayed(this::checkHost, 1500);
+                if(ok && !pageLoaded) openGame("http://127.0.0.1:9000/");
+                else if(!pageLoaded) {
+                    status.setText("Preparing WARVEX…");
+                    handler.postDelayed(this::checkHost,1200);
                 }
             });
-        }, "warvex-host-probe").start();
+        },"warvex-host-probe").start();
     }
 
-    private void showGame() {
-        pageLoaded = true;
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.rgb(10, 18, 38));
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setLoadsImagesAutomatically(true);
-        settings.setUseWideViewPort(true);
-        settings.setLoadWithOverviewMode(true);
-        // The JavaScript bridge exposes the host LAN address. Keep it
-        // available only to the trusted loopback-served game shell.
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(
-                WebView view,
-                WebResourceRequest request
-            ) {
-                String scheme = request.getUrl().getScheme();
-                String host = request.getUrl().getHost();
-                return !("http".equals(scheme)
-                    && ("127.0.0.1".equals(host) || "localhost".equals(host)));
-            }
-        });
+    private void discoverGames() {
+        status.setText("Searching this Wi-Fi / hotspot for WARVEX hosts…");
+        new Thread(() -> {
+            Set<String> found=new LinkedHashSet<>();
+            try(DatagramSocket socket=new DatagramSocket(null)) {
+                socket.setReuseAddress(true);
+                socket.bind(new InetSocketAddress(0));
+                socket.setBroadcast(true);
+                socket.setSoTimeout(350);
+                byte[] request="WARVEX_DISCOVER_V1".getBytes("UTF-8");
+                DatagramPacket packet=new DatagramPacket(request,request.length,
+                    InetAddress.getByName("255.255.255.255"),9001);
+                socket.send(packet);
+                long until=System.currentTimeMillis()+3500;
+                byte[] buf=new byte[512];
+                while(System.currentTimeMillis()<until) {
+                    try {
+                        DatagramPacket reply=new DatagramPacket(buf,buf.length);
+                        socket.receive(reply);
+                        String msg=new String(reply.getData(),reply.getOffset(),reply.getLength(),"UTF-8");
+                        if(msg.startsWith("WARVEX|")) found.add("http://"+reply.getAddress().getHostAddress()+":9000");
+                    } catch(java.net.SocketTimeoutException ignored) {}
+                }
+            } catch(Exception e) { android.util.Log.w("WARVEX","LAN discovery failed",e); }
+            runOnUiThread(() -> {
+                if(found.isEmpty()) status.setText("No host found. Make sure the host is running and both phones use the same Wi-Fi or hotspot.");
+                else {
+                    status.setText("Found "+found.size()+" WARVEX host(s). Tap one to join:");
+                    for(String url:found) addButton(url, v -> openGame(url+"/"));
+                }
+            });
+        },"warvex-lan-discovery").start();
+    }
+
+    private void openGame(String url) {
+        pageLoaded=true;
+        webView=new WebView(this);
+        webView.setBackgroundColor(Color.rgb(10,18,38));
+        WebSettings s=webView.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
+        s.setLoadsImagesAutomatically(true); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true);
+        webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
-        webView.addJavascriptInterface(new LanHostBridge(), "WarvexAndroid");
         setContentView(webView);
-        webView.loadUrl("http://127.0.0.1:9000/");
+        webView.loadUrl(url);
     }
 
-    /** Exposes only the host's local HTTP origin to the trusted local WebView. */
-    public static final class LanHostBridge {
-        @JavascriptInterface
-        public String getLanBaseUrl() {
-            String ip = HostService.localAddress();
-            return ip == null ? "" : "http://" + ip + ":9000";
-        }
+    @Override public void onBackPressed() {
+        if(webView!=null && webView.canGoBack()) webView.goBack();
+        else { if(webView!=null){webView.destroy();webView=null;} pageLoaded=false; showMenu(); }
     }
 
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
-    }
-
-    @Override
-    protected void onDestroy() {
+    @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        if (webView != null) {
-            webView.stopLoading();
-            webView.destroy();
-            webView = null;
-        }
+        if(webView!=null){webView.stopLoading();webView.destroy();webView=null;}
         super.onDestroy();
     }
 }
