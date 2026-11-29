@@ -129,10 +129,14 @@ public final class HostService extends Service {
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
+        String ip = localAddress();
+        String joinText = ip == null
+            ? "Connect devices to the same Wi-Fi or hotspot"
+            : "Join from another device: http://" + ip + ":9000";
         return builder
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .setContentTitle("WARVEX LAN host")
-            .setContentText("Keep this service running while friends are connected")
+            .setContentText(joinText)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Stop host", stopPending)
             .build();
