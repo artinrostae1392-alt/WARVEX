@@ -4,7 +4,10 @@ import path from "node:path";
 import fs from "node:fs";
 
 const require = createRequire(import.meta.url);
-const esbuild = require.resolve("esbuild/bin/esbuild");
+const esbuild = path.resolve(
+  path.dirname(require.resolve("esbuild")),
+  "../bin/esbuild",
+);
 const root = process.cwd();
 const androidAssets = path.join(
   root,
