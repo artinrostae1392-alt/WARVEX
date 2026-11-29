@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "io.warvex.mobile"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "io.warvex.mobile"
