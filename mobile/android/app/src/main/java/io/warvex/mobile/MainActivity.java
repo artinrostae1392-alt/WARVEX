@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.net.wifi.WifiManager;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -60,6 +61,14 @@ public final class MainActivity extends Activity {
         title.setTextSize(30);
         title.setGravity(Gravity.CENTER);
         root.addView(title, new LinearLayout.LayoutParams(-1,-2));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Original OpenFront game  •  Local Wi-Fi multiplayer");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0,10,0,24);
+        root.addView(subtitle);
+        addButton("HOST A GAME", v -> startLocalGame(true));
+        addButton("JOIN A GAME ON WI-FI", v -> discoverGames());
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setGravity(Gravity.CENTER);
@@ -82,7 +91,7 @@ public final class MainActivity extends Activity {
     private void startLocalGame(boolean host) {
         hosting = host;
         pageLoaded = false;
-        status.setText(host ? "Starting local match host…" : "Starting offline game…");
+        status.setText("Starting your local game host…");
         Intent service = new Intent(this,HostService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
         handler.postDelayed(this::checkHost,500);
@@ -110,34 +119,47 @@ public final class MainActivity extends Activity {
     }
 
     private void discoverGames() {
-        status.setText("Searching this Wi-Fi / hotspot for WARVEX hosts…");
+        status.setText("Searching for a WARVEX host on this Wi-Fi / hotspot…");
         new Thread(() -> {
             Set<String> found=new LinkedHashSet<>();
-            try(DatagramSocket socket=new DatagramSocket(null)) {
-                socket.setReuseAddress(true);
-                socket.bind(new InetSocketAddress(0));
-                socket.setBroadcast(true);
-                socket.setSoTimeout(350);
-                byte[] request="WARVEX_DISCOVER_V1".getBytes("UTF-8");
-                DatagramPacket packet=new DatagramPacket(request,request.length,
-                    InetAddress.getByName("255.255.255.255"),9001);
-                socket.send(packet);
-                long until=System.currentTimeMillis()+3500;
-                byte[] buf=new byte[512];
-                while(System.currentTimeMillis()<until) {
-                    try {
-                        DatagramPacket reply=new DatagramPacket(buf,buf.length);
-                        socket.receive(reply);
-                        String msg=new String(reply.getData(),reply.getOffset(),reply.getLength(),"UTF-8");
-                        if(msg.startsWith("WARVEX|")) found.add("http://"+reply.getAddress().getHostAddress()+":9000");
-                    } catch(java.net.SocketTimeoutException ignored) {}
+            WifiManager.MulticastLock lock=null;
+            try {
+                WifiManager wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                if(wifi!=null) {
+                    lock=wifi.createMulticastLock("warvex-discovery");
+                    lock.setReferenceCounted(false);
+                    lock.acquire();
                 }
-            } catch(Exception e) { android.util.Log.w("WARVEX","LAN discovery failed",e); }
+                try(DatagramSocket socket=new DatagramSocket(null)) {
+                    socket.setReuseAddress(true);
+                    socket.bind(new InetSocketAddress(0));
+                    socket.setBroadcast(true);
+                    socket.setSoTimeout(500);
+                    byte[] request="WARVEX_DISCOVER_V1".getBytes("UTF-8");
+                    DatagramPacket packet=new DatagramPacket(request,request.length,
+                        InetAddress.getByName("255.255.255.255"),9001);
+                    socket.send(packet);
+                    long until=System.currentTimeMillis()+4500;
+                    byte[] buf=new byte[512];
+                    while(System.currentTimeMillis()<until) {
+                        try {
+                            DatagramPacket reply=new DatagramPacket(buf,buf.length);
+                            socket.receive(reply);
+                            String msg=new String(reply.getData(),reply.getOffset(),reply.getLength(),"UTF-8");
+                            if(msg.startsWith("WARVEX|")) found.add("http://"+reply.getAddress().getHostAddress()+":9000");
+                        } catch(java.net.SocketTimeoutException ignored) {}
+                    }
+                }
+            } catch(Exception e) {
+                android.util.Log.w("WARVEX","LAN discovery failed",e);
+            } finally {
+                if(lock!=null && lock.isHeld()) lock.release();
+            }
             runOnUiThread(() -> {
-                if(found.isEmpty()) status.setText("No host found. Make sure the host is running and both phones use the same Wi-Fi or hotspot.");
+                if(found.isEmpty()) status.setText("No host found. Ask the host to open WARVEX → HOST A GAME, then connect both phones to the same Wi-Fi or hotspot.");
                 else {
-                    status.setText("Found "+found.size()+" WARVEX host(s). Tap one to join:");
-                    for(String url:found) addButton(url, v -> openGame(url+"/"));
+                    status.setText("Found "+found.size()+" host(s). Tap to join:");
+                    for(String url:found) addButton("JOIN WARVEX  •  "+url.substring(7), v -> openGame(url+"/"));
                 }
             });
         },"warvex-lan-discovery").start();
