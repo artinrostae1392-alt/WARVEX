@@ -31,19 +31,28 @@ if (!npmCli) {
   process.exit(1);
 }
 
+let activeChild;
 const runNpm = (args, env = process.env) =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [npmCli, ...args], {
       stdio: "inherit",
       env,
     });
-    child.once("error", reject);
+    activeChild = child;
+    child.once("error", (error) => {
+      activeChild = undefined;
+      reject(error);
+    });
     child.once("exit", (code, signal) => {
+      activeChild = undefined;
       if (signal) reject(new Error(`npm ${args.join(" ")} stopped by ${signal}`));
       else if (code !== 0) reject(new Error(`npm ${args.join(" ")} exited with ${code}`));
       else resolve();
     });
   });
+
+process.on("SIGINT", () => activeChild?.kill("SIGINT"));
+process.on("SIGTERM", () => activeChild?.kill("SIGTERM"));
 
 try {
   await runNpm(["run", "build-prod"]);
@@ -65,13 +74,3 @@ try {
   console.error("WARVEX LAN host failed:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }
-child.on("error", (error) => {
-  console.error("Could not start npm:", error.message);
-  process.exitCode = 1;
-});
-child.on("exit", (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  else process.exitCode = code ?? 1;
-});
-process.on("SIGINT", () => child.kill("SIGINT"));
-process.on("SIGTERM", () => child.kill("SIGTERM"));
