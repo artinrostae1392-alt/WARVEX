@@ -28,11 +28,14 @@ and device compatibility before any public release.
 - Keep the foreground-service notification active while hosting.
 - Connect guest devices to the same Wi-Fi network or the phone's hotspot.
 - Open the LAN address shown in the host notification on each guest device.
-- Use the game's own create/join flow to start or join a match.
+- Use the game's own create/join flow to start or join a match. LAN lobby creation skips online server discovery and uses a local anonymous player ID.
+- Share the lobby link from the host. The Android WebView supplies the phone's current LAN address so the copied invite link points to the hotspot/Wi-Fi host rather than loopback.
 - Use **Stop host** in the notification to stop the local server.
 
 The Android wrapper currently does not include QR generation or a custom room
 code screen. Guests use the local address and the game's normal match link.
+The host's Wi-Fi/hotspot address can change when networks change; if it does,
+reconnect guests using the new address.
 
 ## Current limitations
 
