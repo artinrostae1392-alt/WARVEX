@@ -21,7 +21,7 @@ public final class HostService extends Service {
     public static final String ACTION_STOP = "io.warvex.mobile.STOP_HOST";
     private static final String CHANNEL_ID = "warvex_lan_host";
     private static final int NOTIFICATION_ID = 42;
-    private Thread nodeThread;
+    private Thread nodeThread;\n    private Thread discoveryThread;\n    private volatile boolean discoveryRunning;
 
     @Override
     public void onCreate() {
@@ -45,7 +45,7 @@ public final class HostService extends Service {
             stopLocalHost();
             return START_NOT_STICKY;
         }
-        if (nodeThread == null || !nodeThread.isAlive()) {
+        startDiscoveryResponder();\n        if (nodeThread == null || !nodeThread.isAlive()) {
             nodeThread = new Thread(() -> {
                 try {
                     File root = new File(getFilesDir(), "warvex");
@@ -64,7 +64,7 @@ public final class HostService extends Service {
         return START_STICKY;
     }
 
-    private void stopLocalHost() {
+    private void startDiscoveryResponder() {\n        if (discoveryThread != null && discoveryThread.isAlive()) return;\n        discoveryRunning = true;\n        discoveryThread = new Thread(() -> {\n            try (java.net.DatagramSocket socket = new java.net.DatagramSocket(9001)) {\n                socket.setBroadcast(true);\n                byte[] buffer = new byte[128];\n                while (discoveryRunning) {\n                    java.net.DatagramPacket request = new java.net.DatagramPacket(buffer, buffer.length);\n                    socket.receive(request);\n                    String message = new String(request.getData(), request.getOffset(), request.getLength(), java.nio.charset.StandardCharsets.UTF_8);\n                    if ("WARVEX_DISCOVER_V1".equals(message)) {\n                        byte[] response = ("WARVEX|" + localAddress() + "|9000").getBytes(java.nio.charset.StandardCharsets.UTF_8);\n                        socket.send(new java.net.DatagramPacket(response, response.length, request.getAddress(), request.getPort()));\n                    }\n                }\n            } catch (Exception error) {\n                if (discoveryRunning) android.util.Log.e("WARVEX", "LAN discovery responder stopped", error);\n            }\n        }, "warvex-discovery-responder");\n        discoveryThread.start();\n    }\n\n    private void stopLocalHost() {\n        discoveryRunning = false;\n        if (discoveryThread != null) discoveryThread.interrupt();
         new Thread(() -> {
             try {
                 java.net.HttpURLConnection connection =
