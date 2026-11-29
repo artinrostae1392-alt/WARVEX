@@ -157,7 +157,7 @@ export class ClientEnv {
     }
     ClientEnv.values = {
       gameEnv: parseGameEnv(bc.gameEnv),
-      lanMode: bc.lanMode === true,
+      lanMode: (bc as typeof bc & { lanMode?: boolean }).lanMode === true,
       // Worker-count source, when the page carries one: web shells inject
       // the cluster map + own letter; desktop shells predating the map
       // inject the numWorkers scalar. Either shape hydrates — the shell
